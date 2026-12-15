@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>說明文偵探學院：海洋守護任務</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 Tone.js 產生互動音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #e0e7ff 100%);
+            min-height: 100vh;
+            user-select: none;
+        }
+        .bubble-btn {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .bubble-btn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .bubble-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.95) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop {
+            animation: popIn 0.35s ease-out forwards;
+        }
+        .highlight-keyword {
+            background-color: #fef08a;
+            color: #854d0e;
+            padding: 0 4px;
+            border-radius: 4px;
+            font-weight: 700;
+            border-bottom: 2px solid #eab308;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- 主容器 -->
+    <div id="app" class="w-full max-w-4xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-sky-200 overflow-hidden flex flex-col min-h-[600px]">
+        
+        <!-- 頂部狀態列 -->
+        <header class="bg-gradient-to-r from-sky-600 to-blue-600 text-white p-4 sm:px-8 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl">🐬</span>
+                <div>
+                    <h1 class="text-lg sm:text-2xl font-black tracking-wide">說明文偵探學院</h1>
+                    <p class="text-xs sm:text-sm text-sky-100">四年級海洋守護寫作任務</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3 sm:gap-4">
+                <!-- 音效開關 -->
+                <button id="sound-toggle" onclick="toggleSound()" class="bg-white/20 hover:bg-white/30 p-2 rounded-full text-sm font-bold flex items-center gap-1 transition" title="切換音效">
+                    <span id="sound-icon">🔊</span>
+                </button>
+                <!-- 分數顯示 -->
+                <div class="bg-amber-400 text-amber-950 px-4 py-1.5 rounded-full font-black text-sm sm:text-base shadow-inner flex items-center gap-1.5">
+                    <span>⭐</span>
+                    <span>積分：<span id="score-display">0</span></span>
+                </div>
+                <!-- 回首頁按鈕 -->
+                <button id="home-btn" onclick="showScreen('map')" class="hidden bg-white text-sky-700 hover:bg-sky-50 px-3 py-1.5 rounded-xl font-bold text-sm shadow transition">
+                    🗺️ 關卡地圖
+                </button>
+            </div>
+        </header>
+
+        <!-- 內容動態切換區 -->
+        <main id="main-content" class="flex-1 p-5 sm:p-8 flex flex-col justify-between">
+            <!-- 畫面將由 JS 動態渲染 -->
+        </main>
+
+    </div>
+
+    <!-- 頁尾小提示 -->
+    <footer class="mt-4 text-center text-slate-500 text-xs sm:text-sm">
+        配合國小四年級說明文教學設計 • 涵蓋三大類共 14 種說明方法
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. 遊戲資料庫：三大類說明方法 + 五大關卡題庫
+        // ==========================================
+        const STAGES_DATA = [
+            {
+                id: 1,
+                title: "第一關：認識本質與分類",
+                subtitle: "回答「它是什麼？有哪些？」",
+                icon: "🔍",
+                color: "sky",
+                hasIntro: true,
+                introDesc: "在介紹一個新事物時，我們需要先告訴讀者「它是什麼」以及「有哪些種類或重點」。這一關要認識以下 4 種方法：",
+                methods: [
+                    { name: "下定義", tip: "用簡潔準確的句子說出本質特徵", keyword: "……是一種…… / 所謂的……是指……", example: "鯨魚「是一種」生活在海洋裡的哺乳動物。" },
+                    { name: "命名", tip: "針對描述的現象，給予一個正式名稱", keyword: "這稱為「……」", example: "珊瑚失去海藻變白色，這「稱為『珊瑚白化』」。" },
+                    { name: "分類別", tip: "依照標準分門別類介紹，條理分明", keyword: "可以分為……類 / 第一種……第二種……", example: "海洋汙染「主要分為三種」：塑膠、廢水與油汙。" },
+                    { name: "條列", tip: "用並列或遞進方式，逐項列舉要點", keyword: "不但……還有…… / 不但……更……", example: "珊瑚礁「不但」能讓魚類藏身，「還有」足夠的食物。" }
+                ],
+                questions: [
+                    {
+                        text: "海龜<span class='highlight-keyword'>是一種</span>用肺呼吸的海洋爬行動物，每隔一段時間就必須浮出水面換氣。",
+                        options: ["下定義", "命名", "分類別", "條列"],
+                        answer: "下定義",
+                        explanation: "句型中出現「……是一種……」，直接且準確地說明海龜的生物本質特徵，這就是「下定義」。"
+                    },
+                    {
+                        text: "當海水溫度過高時，珊瑚蟲會失去體內的共生藻而變成白色，這種現象<span class='highlight-keyword'>稱為「珊瑚白化」</span>。",
+                        options: ["下定義", "命名", "分類別", "條列"],
+                        answer: "命名",
+                        explanation: "先描述了一種自然現象，接著用「稱為『……』」給予這個現象一個正式名稱，這就是「命名」。"
+                    },
+                    {
+                        text: "常見的海洋垃圾來源<span class='highlight-keyword'>主要分為兩大類</span>：第一類是遊客在海邊留下的垃圾，第二類則是漁業廢棄物。",
+                        options: ["下定義", "命名", "分類別", "條列"],
+                        answer: "分類別",
+                        explanation: "句子使用「主要分為兩大類：第一類……第二類……」將垃圾來源分門別類介紹，屬於「分類別」。"
+                    },
+                    {
+                        text: "健康的珊瑚礁<span class='highlight-keyword'>不但</span>能提供海洋生物躲藏的縫隙，<span class='highlight-keyword'>還有</span>豐富的食物，是魚兒育兒的好地方。",
+                        options: ["下定義", "命名", "分類別", "條列"],
+                        answer: "條列",
+                        explanation: "運用「不但……還有……」逐項列舉出珊瑚礁的多項功能與優點，讓重點一目了然，屬於「條列」。"
+                    },
+                    {
+                        text: "所謂的「塑膠微粒」，<span class='highlight-keyword'>是指</span>直徑小於 5 毫米、肉眼幾乎看不見的塑膠碎片。",
+                        options: ["下定義", "命名", "分類別", "條列"],
+                        answer: "下定義",
+                        explanation: "運用「所謂的……是指……」清楚界定出「塑膠微粒」的特徵與規格，這就是「下定義」。"
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "第二關：讓事物變具體有畫面",
+                subtitle: "回答「長怎樣？有多少？」",
+                icon: "🎨",
+                color: "emerald",
+                hasIntro: true,
+                introDesc: "光講道理太抽象了！為了讓讀者更有畫面感、更相信你說的話，我們會用到以下 5 種讓內容變具體的方法：",
+                methods: [
+                    { name: "舉例子", tip: "提出真實具體的事例，讓道理好懂", keyword: "例如 / 比如說 / 像是", example: "垃圾危害海洋生物，「例如」海龜常誤食塑膠袋。" },
+                    { name: "列數字", tip: "用精確數據增加說服力與可信度", keyword: "數字＋單位 / 超過 / 百分之……", example: "藍鯨體長可達「30 公尺」，體重超過「150 公噸」。" },
+                    { name: "作比較", tip: "拿熟悉事物對照或轉折，凸顯差異", keyword: "相當於…… / 比起…… / ……卻……", example: "珊瑚礁面積並不大，「卻」孕育了百萬種生物。" },
+                    { name: "打比方", tip: "運用譬喻法，把陌生事物變生動", keyword: "就像…… / 彷彿…… / 好比……", example: "珊瑚礁色彩繽紛，「就像一座海底的熱帶雨林」。" },
+                    { name: "摹狀貌", tip: "細膩描寫外觀、色彩或動作細節", keyword: "視覺、聽覺或動態形容詞", example: "寄居蟹背著螺旋狀貝殼，小心翼翼地橫著爬行。" }
+                ],
+                questions: [
+                    {
+                        text: "海洋廢棄物對動物造成嚴重威脅，<span class='highlight-keyword'>例如</span>海鷗常因為誤食塑膠瓶蓋而無法進食。",
+                        options: ["舉例子", "列數字", "作比較", "打比方"],
+                        answer: "舉例子",
+                        explanation: "句子中使用訊號詞「例如」，提出海鷗誤食瓶蓋的真實事例來支持論點，這是「舉例子」。"
+                    },
+                    {
+                        text: "一個被丟進海裡的寶特瓶，大約需要 <span class='highlight-keyword'>450 年</span>的時間才能完全分解。",
+                        options: ["列數字", "作比較", "打比方", "摹狀貌"],
+                        answer: "列數字",
+                        explanation: "使用精確的時間數據「450 年」，讓讀者具體感受到塑膠垃圾的危害之久，這是「列數字」。"
+                    },
+                    {
+                        text: "五彩繽紛的珊瑚礁聚集在海底，<span class='highlight-keyword'>就像一座熱鬧的海底花園</span>，吸引許多熱帶魚前來居住。",
+                        options: ["作比較", "打比方", "摹狀貌", "舉例子"],
+                        answer: "打比方",
+                        explanation: "用「就像……」將陌生的珊瑚礁比喻成大家熟悉的「海底花園」，把樣子寫得生動有畫面，這是「打比方」。"
+                    },
+                    {
+                        text: "珊瑚礁在海洋中所占的面積並不大，<span class='highlight-keyword'>卻</span>與超過一百萬種的動植物生存息息相關。",
+                        options: ["作比較", "打比方", "舉例子", "摹狀貌"],
+                        answer: "作比較",
+                        explanation: "用轉折詞「卻」將「面積不大」與「超過百萬種生物」做對照反差，凸顯珊瑚礁的重要性，屬於「作比較」。"
+                    },
+                    {
+                        text: "健康的珊瑚擁有<span class='highlight-keyword'>紅、黃、綠、藍等鮮豔美麗的色彩</span>，在清澈的海水中隨波輕輕搖擺。",
+                        options: ["摹狀貌", "列數字", "舉例子", "作比較"],
+                        answer: "摹狀貌",
+                        explanation: "細膩描寫珊瑚的「色彩」與「隨波搖擺的動態」，讓讀者腦海中浮現畫面，這就是「摹狀貌」。"
+                    }
+                ]
+            },
+            {
+                id: 3,
+                title: "第三關：推演原理與步驟邏輯",
+                subtitle: "回答「為什麼？怎麼做？」",
+                icon: "⚙️",
+                color: "amber",
+                hasIntro: true,
+                introDesc: "說明文還需要講清楚事情的「前因後果」、「科學原理」以及「行動步驟」。這一關要掌握這 5 種邏輯說明法：",
+                methods: [
+                    { name: "作詮釋", tip: "解釋事物的成因、功能或內部原理", keyword: "這是因為…… / 主要原因在於……", example: "魚類能在水中呼吸，「是因為牠們擁有『鰓』」。" },
+                    { name: "因果", tip: "清楚交代事件發生的原因與後果", keyword: "因為……所以…… / ……使……", example: "「因為」人類過度捕撈，「使」魚群數量大幅減少。" },
+                    { name: "順序", tip: "依照時間先後或操作步驟說明過程", keyword: "先……接著……然後……最後……", example: "淨灘時，「先」戴手套，「接著」分類，「最後」秤重。" },
+                    { name: "條件＋結果", tip: "設定前提或目的，說明達成後的結果", keyword: "為了…… / 只要……就……", example: "「為了」保護海洋，大家應減少使用一次性塑膠。" },
+                    { name: "設問", tip: "先提出疑問引發好奇，再接著解答", keyword: "什麼是……？ / 為什麼……？", example: "「為什麼海水是鹹的？」原來是河流帶入了礦物質。" }
+                ],
+                questions: [
+                    {
+                        text: "魚類之所以能在水中自由呼吸，<span class='highlight-keyword'>是因為牠們擁有特殊的器官「鰓」</span>，能夠過濾水中的氧氣。",
+                        options: ["作詮釋", "順序", "設問", "條件＋結果"],
+                        answer: "作詮釋",
+                        explanation: "針對魚類呼吸的「內部生理構造與原理」做進一步解釋，這就是「作詮釋」。"
+                    },
+                    {
+                        text: "<span class='highlight-keyword'>因為</span>人們隨手丟棄塑膠垃圾，<span class='highlight-keyword'>使</span>海洋環境受到嚴重汙染，許多海洋生物因此失去家園。",
+                        options: ["因果", "順序", "設問", "作詮釋"],
+                        answer: "因果",
+                        explanation: "句型「因為……使……因此……」清楚交代了「丟垃圾（因）」與「生物失去家園（果）」的關係，屬於「因果」。"
+                    },
+                    {
+                        text: "參加淨灘活動時，我們<span class='highlight-keyword'>先</span>領取夾子與手套，<span class='highlight-keyword'>接著</span>沿著海岸線撿拾垃圾，<span class='highlight-keyword'>最後</span>將垃圾分類回收。",
+                        options: ["順序", "因果", "條件＋結果", "設問"],
+                        answer: "順序",
+                        explanation: "使用「先……接著……最後……」清楚交代淨灘的操作步驟先後，這就是「順序」。"
+                    },
+                    {
+                        text: "<span class='highlight-keyword'>為了</span>讓海洋資源能生生不息，<span class='highlight-keyword'>只要</span>每個人出門都自備環保杯，就能大幅減少塑膠垃圾。",
+                        options: ["條件＋結果", "順序", "設問", "作詮釋"],
+                        answer: "條件＋結果",
+                        explanation: "以「為了……」提出目標，並用「只要……就……」說明達成條件後的結果，屬於「條件＋結果」。"
+                    },
+                    {
+                        text: "<span class='highlight-keyword'>為什麼塑膠微粒最後會危害到人類的健康？</span>原來是小魚吃進微粒後，又透過食物鏈被人類吃進肚子裡。",
+                        options: ["設問", "順序", "分類別", "舉例子"],
+                        answer: "設問",
+                        explanation: "開頭先提出一個問句「為什麼……？」吸引讀者好奇，緊接著在後面自己回答，這就是「設問（自問自答）」。"
+                    }
+                ]
+            },
+            {
+                id: 4,
+                title: "第四關：綜合實戰挑戰（一）",
+                subtitle: "三大類方法混合大考驗！",
+                icon: "🏆",
+                color: "indigo",
+                hasIntro: false,
+                questions: [
+                    {
+                        text: "藍鯨的舌頭非常巨大，它的重量甚至<span class='highlight-keyword'>相當於一頭成年大象</span>那麼重。",
+                        options: ["作比較", "打比方", "下定義", "分類別"],
+                        answer: "作比較",
+                        explanation: "拿大家熟悉的大象重量來和藍鯨舌頭的重量對照（比重量大小），凸顯藍鯨之大，這是「作比較」。"
+                    },
+                    {
+                        text: "海洋生物遇到危險時各有絕招，<span class='highlight-keyword'>比如說</span>章魚會噴出黑墨汁掩護逃跑，河豚則會鼓起身體嚇阻敵人。",
+                        options: ["舉例子", "命名", "順序", "作詮釋"],
+                        answer: "舉例子",
+                        explanation: "用「比如說」提出章魚和河豚兩個具體事例來說明，屬於「舉例子」。"
+                    },
+                    {
+                        text: "潮汐<span class='highlight-keyword'>是一種</span>海水受到月球與太陽引力影響，每天定時漲落的自然現象。",
+                        options: ["下定義", "摹狀貌", "條列", "順序"],
+                        answer: "下定義",
+                        explanation: "用「……是一種……」準確說明潮汐的本質與定義，屬於「下定義」。"
+                    },
+                    {
+                        text: "深海鮟鱇魚的頭頂長著一根細長的釣竿，末端發出的微弱光芒，<span class='highlight-keyword'>彷彿黑夜裡的一盞小燈籠</span>。",
+                        options: ["打比方", "列數字", "因果", "分類別"],
+                        answer: "打比方",
+                        explanation: "用「彷彿……」將發光的器官比喻成「小燈籠」，生動描繪出它的模樣，屬於「打比方」。"
+                    },
+                    {
+                        text: "地球表面有將近 <span class='highlight-keyword'>百分之七十一</span> 的面積被海洋覆蓋，因此地球又被稱為「藍色星球」。",
+                        options: ["列數字", "順序", "設問", "條列"],
+                        answer: "列數字",
+                        explanation: "使用精確的百分比數據「百分之七十一」來說明海洋面積，增加可信度，屬於「列數字」。"
+                    }
+                ]
+            },
+            {
+                id: 5,
+                title: "第五關：終極海洋偵探試煉",
+                subtitle: "長段落精準判讀大魔王！",
+                icon: "👑",
+                color: "rose",
+                hasIntro: false,
+                questions: [
+                    {
+                        text: "【讀一段話，判斷畫線句子的說明方法】<br>紅樹林是海岸邊的守護神。<span class='highlight-keyword'>它不但能抵擋強風與海浪的侵襲，還能過濾水中的雜質，更是許多招潮蟹與彈塗魚的家。</span>",
+                        options: ["條列", "下定義", "順序", "設問"],
+                        answer: "條列",
+                        explanation: "畫線句子用「不但……還能……更是……」逐項列舉出紅樹林的三項重要功能，屬於「條列」。"
+                    },
+                    {
+                        text: "【讀一段話，判斷畫線句子的說明方法】<br>每年夏天，綠蠵龜會游回出生地產卵。<span class='highlight-keyword'>牠們先用前肢挖出一個大沙坑，接著用後肢挖出產卵洞，產完卵後再用沙子仔細掩埋。</span>",
+                        options: ["順序", "分類別", "作比較", "命名"],
+                        answer: "順序",
+                        explanation: "句型中出現「先……接著……產完後再用……」，依照時間與動作先後有條理地說明產卵過程，屬於「順序」。"
+                    },
+                    {
+                        text: "【讀一段話，判斷畫線句子的說明方法】<br><span class='highlight-keyword'>什麼是「紅潮」？</span>當海水中的營養鹽過多時，某些藻類會大量繁殖，把海水染成紅褐色，這種現象就叫做紅潮。",
+                        options: ["設問", "作比較", "舉例子", "摹狀貌"],
+                        answer: "設問",
+                        explanation: "段落開頭直接提出問題「什麼是『紅潮』？」，接著自己進行解答，這就是「設問」。"
+                    },
+                    {
+                        text: "【讀一段話，判斷畫線句子的說明方法】<br>海馬的外型十分奇特，<span class='highlight-keyword'>牠有像馬一樣彎曲的頭部、長長的管狀嘴巴，以及能緊緊捲住海草的細長尾巴。</span>",
+                        options: ["摹狀貌", "列數字", "因果", "條件＋結果"],
+                        answer: "摹狀貌",
+                        explanation: "細膩描寫海馬的頭部、嘴巴與尾巴的外觀特徵，讓讀者能清楚想像海馬的長相，屬於「摹狀貌」。"
+                    },
+                    {
+                        text: "【讀一段話，判斷畫線句子的說明方法】<br>海洋保育需要每個人的力量。<span class='highlight-keyword'>因為我們在日常生活中減少使用塑膠製品，所以流入海洋的垃圾就會變少</span>，海洋生物也才能平安長大。",
+                        options: ["因果", "分類別", "下定義", "命名"],
+                        answer: "因果",
+                        explanation: "明確使用「因為……所以……」說明「減少使用塑膠（原因）」帶來的「垃圾變少（結果）」，屬於「因果」。"
+                    }
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 2. 遊戲狀態管理
+        // ==========================================
+        let gameState = {
+            currentStageIndex: 0,
+            currentQuestionIndex: 0,
+            score: 0,
+            stageScores: [null, null, null, null, null], // 記錄每關最高分 (滿分 50)
+            soundEnabled: true,
+            answeredCurrent: false
+        };
+
+        // ==========================================
+        // 3. Tone.js 音效合成器 (無需外部音檔)
+        // ==========================================
+        let synth = null;
+        function initAudio() {
+            if (!synth && window.Tone) {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -8;
+            }
+        }
+
+        function playSound(type) {
+            if (!gameState.soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') {
+                    Tone.context.resume();
+                }
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "32n", now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "16n", now);
+                    synth.triggerAttackRelease("C6", "8n", now + 0.12);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease(["E3", "Bb2"], "8n", now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.1);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.2);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.3);
+                }
+            } catch (e) {
+                console.log("Audio play skipped:", e);
+            }
+        }
+
+        function toggleSound() {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            document.getElementById('sound-icon').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+            if (gameState.soundEnabled) playSound('click');
+        }
+
+        function updateHeaderUI(showHomeBtn) {
+            document.getElementById('score-display').textContent = gameState.score;
+            const homeBtn = document.getElementById('home-btn');
+            if (showHomeBtn) {
+                homeBtn.classList.remove('hidden');
+            } else {
+                homeBtn.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 4. 畫面渲染控制
+        // ==========================================
+        function showScreen(screenName, stageIdx = 0) {
+            const main = document.getElementById('main-content');
+            
+            if (screenName === 'welcome') {
+                updateHeaderUI(false);
+                main.innerHTML = `
+                    <div class="flex-1 flex flex-col items-center justify-center text-center space-y-6 animate-pop my-auto">
+                        <div class="w-28 h-28 bg-sky-100 rounded-full flex items-center justify-center text-6xl shadow-inner border-4 border-sky-300">
+                            🕵️‍♂️
+                        </div>
+                        <div class="space-y-3 max-w-xl">
+                            <span class="inline-block bg-sky-100 text-sky-800 text-xs sm:text-sm font-bold px-3 py-1 rounded-full">
+                                國小四年級國語 • 說明文寫作特訓
+                            </span>
+                            <h2 class="text-2xl sm:text-4xl font-black text-slate-800 leading-tight">
+                                歡迎來到<span class="text-sky-600">說明文偵探學院</span>！
+                            </h2>
+                            <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                                作者在介紹海洋世界時，藏了許多讓文章變清楚、變生動的「說明魔法」。<br>
+                                共有 <strong>5 個關卡（每關 5 題）</strong>，前三關先帶你認識三大類秘笈再練習，後兩關則是綜合大挑戰！準備好成為說明文小偵探了嗎？
+                            </p>
+                        </div>
+                        <button onclick="playSound('click'); showScreen('map')" class="bubble-btn bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black text-lg sm:text-xl px-10 py-4 rounded-2xl shadow-lg flex items-center gap-3">
+                            <span>🚀</span>
+                            <span>開始闖關任務</span>
+                        </button>
+                    </div>
+                `;
+            } 
+            else if (screenName === 'map') {
+                updateHeaderUI(false);
+                let cardsHtml = STAGES_DATA.map((stage, idx) => {
+                    const score = gameState.stageScores[idx];
+                    const isCompleted = score !== null;
+                    const badgeHtml = isCompleted 
+                        ? `<span class="bg-emerald-100 text-emerald-800 text-xs font-black px-2.5 py-1 rounded-full">⭐ 得分：${score} / 50</span>`
+                        : `<span class="bg-slate-100 text-slate-500 text-xs font-bold px-2.5 py-1 rounded-full">尚未挑戰</span>`;
+                    
+                    const typeLabel = stage.hasIntro 
+                        ? `<span class="text-xs font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">📖 先學習＋後闖關</span>`
+                        : `<span class="text-xs font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">🔥 綜合實戰題</span>`;
+
+                    return `
+                        <button onclick="startStage(${idx})" class="bubble-btn text-left bg-white hover:bg-sky-50/70 border-2 ${isCompleted ? 'border-emerald-300' : 'border-slate-200'} rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-3 w-full">
+                            <div class="flex items-start justify-between gap-2 w-full">
+                                <div class="flex items-center gap-3">
+                                    <span class="text-3xl sm:text-4xl bg-slate-50 p-2 rounded-xl border border-slate-100">${stage.icon}</span>
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                                            ${typeLabel}
+                                            ${badgeHtml}
+                                        </div>
+                                        <h3 class="font-black text-base sm:text-lg text-slate-800">${stage.title}</h3>
+                                        <p class="text-xs sm:text-sm text-slate-500">${stage.subtitle}</p>
+                                    </div>
+                                </div>
+                                <span class="text-sky-500 font-black text-xl self-center">➔</span>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+
+                main.innerHTML = `
+                    <div class="space-y-5 animate-pop">
+                        <div class="text-center sm:text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div>
+                                <h2 class="text-xl sm:text-2xl font-black text-slate-800">🗺️ 選擇你的闖關地圖</h2>
+                                <p class="text-xs sm:text-sm text-slate-500">建議從第一關循序漸進，每關共 5 題，滿分 50 分！</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-3.5">
+                            ${cardsHtml}
+                        </div>
+                    </div>
+                `;
+            }
+            else if (screenName === 'intro') {
+                updateHeaderUI(true);
+                const stage = STAGES_DATA[stageIdx];
+                const methodsHtml = stage.methods.map(m => `
+                    <div class="bg-sky-50/80 border-2 border-sky-200 rounded-2xl p-4 flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between">
+                            <span class="bg-sky-600 text-white font-black px-3 py-1 rounded-lg text-sm sm:text-base">${m.name}</span>
+                            <span class="text-xs font-bold text-sky-700 bg-white px-2.5 py-1 rounded-full border border-sky-200">線索：${m.keyword}</span>
+                        </div>
+                        <p class="text-sm font-bold text-slate-700 mt-1">💡 ${m.tip}</p>
+                        <div class="bg-white rounded-xl p-2.5 text-xs sm:text-sm text-slate-600 border border-sky-100">
+                            <span class="font-bold text-amber-600">例句：</span>${m.example}
+                        </div>
+                    </div>
+                `).join('');
+
+                main.innerHTML = `
+                    <div class="space-y-5 animate-pop flex-1 flex flex-col justify-between">
+                        <div class="space-y-4">
+                            <div class="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+                                <span class="text-3xl">📖</span>
+                                <div>
+                                    <span class="text-xs font-black text-amber-700 uppercase tracking-wider">關卡前導秘笈</span>
+                                    <h2 class="text-lg sm:text-2xl font-black text-slate-800">${stage.title}</h2>
+                                    <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">${stage.introDesc}</p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                                ${methodsHtml}
+                            </div>
+                        </div>
+
+                        <div class="pt-4 flex justify-center">
+                            <button onclick="playSound('click'); startQuiz(${stageIdx})" class="bubble-btn w-full sm:w-auto bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-base sm:text-lg px-8 py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2">
+                                <span>✏️</span>
+                                <span>我看懂了！開始挑戰 5 道題目</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (screenName === 'quiz') {
+                updateHeaderUI(true);
+                renderQuestion();
+            }
+        }
+
+        // ==========================================
+        // 5. 闖關與答題邏輯
+        // ==========================================
+        let currentStageRunScore = 0;
+
+        function startStage(stageIdx) {
+            playSound('click');
+            gameState.currentStageIndex = stageIdx;
+            const stage = STAGES_DATA[stageIdx];
+            if (stage.hasIntro) {
+                showScreen('intro', stageIdx);
+            } else {
+                startQuiz(stageIdx);
+            }
+        }
+
+        function startQuiz(stageIdx) {
+            gameState.currentStageIndex = stageIdx;
+            gameState.currentQuestionIndex = 0;
+            currentStageRunScore = 0;
+            showScreen('quiz', stageIdx);
+        }
+
+        function renderQuestion() {
+            gameState.answeredCurrent = false;
+            const stage = STAGES_DATA[gameState.currentStageIndex];
+            const qIdx = gameState.currentQuestionIndex;
+            const question = stage.questions[qIdx];
+            const main = document.getElementById('main-content');
+
+            // 進度條百分比
+            const progressPercent = ((qIdx + 1) / stage.questions.length) * 100;
+
+            // 選項按鈕
+            const optionsHtml = question.options.map((opt, idx) => {
+                const labels = ['A', 'B', 'C', 'D'];
+                return `
+                    <button id="opt-btn-${idx}" onclick="handleAnswer('${opt}', ${idx})" class="bubble-btn option-btn w-full text-left bg-white hover:bg-sky-50 border-2 border-slate-200 hover:border-sky-400 rounded-2xl p-4 font-bold text-base sm:text-lg text-slate-800 flex items-center gap-3 shadow-sm">
+                        <span class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 font-black flex items-center justify-center text-sm shrink-0">${labels[idx]}</span>
+                        <span>${opt}</span>
+                    </button>
+                `;
+            }).join('');
+
+            // 若該關有教學秘笈，提供「偷看秘笈」小按鈕
+            const cheatSheetBtn = stage.hasIntro 
+                ? `<button onclick="toggleHintModal(true)" class="text-xs sm:text-sm bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1">
+                    <span>💡</span><span>偷看本關秘笈</span>
+                   </button>` 
+                : '';
+
+            main.innerHTML = `
+                <div class="flex-1 flex flex-col justify-between space-y-5 animate-pop">
+                    <!-- 關卡進度標頭 -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs sm:text-sm font-black text-sky-700 bg-sky-100 px-3 py-1 rounded-full">
+                                ${stage.icon} ${stage.title} • 第 ${qIdx + 1} / ${stage.questions.length} 題
+                            </span>
+                            ${cheatSheetBtn}
+                        </div>
+                        <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                            <div class="bg-sky-500 h-full transition-all duration-300" style="width: ${progressPercent}%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 題目閱讀卡片 -->
+                    <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-5 sm:p-7 shadow-inner space-y-3">
+                        <div class="text-xs font-bold text-slate-400 flex items-center gap-1.5">
+                            <span>🔍</span>
+                            <span>請仔細閱讀下方句子，判斷畫線部分使用了哪一種「說明方法」：</span>
+                        </div>
+                        <p class="text-lg sm:text-2xl font-medium text-slate-800 leading-relaxed tracking-wide">
+                            ${question.text}
+                        </p>
+                    </div>
+
+                    <!-- 四個選項區 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        ${optionsHtml}
+                    </div>
+
+                    <!-- 答題解析回饋區 (預設隱藏) -->
+                    <div id="feedback-box" class="hidden rounded-2xl p-4 sm:p-5 border-2 animate-pop">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="space-y-1">
+                                <h4 id="feedback-title" class="font-black text-lg flex items-center gap-2"></h4>
+                                <p id="feedback-text" class="text-sm sm:text-base text-slate-700 leading-relaxed"></p>
+                            </div>
+                            <button onclick="nextQuestion()" class="bubble-btn shrink-0 bg-sky-600 hover:bg-sky-700 text-white font-black px-6 py-3 rounded-xl shadow text-sm sm:text-base">
+                                ${qIdx + 1 < stage.questions.length ? '下一題 ➔' : '查看關卡成績 🏆'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 偷看秘笈彈出視窗 -->
+                <div id="hint-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-4 border-amber-200 space-y-4 animate-pop">
+                        <div class="flex items-center justify-between border-b pb-2">
+                            <h3 class="font-black text-lg text-amber-800">💡 ${stage.title} - 偵探小抄</h3>
+                            <button onclick="toggleHintModal(false)" class="text-slate-400 hover:text-slate-700 font-black text-xl">✕</button>
+                        </div>
+                        <div class="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
+                            ${stage.hasIntro ? stage.methods.map(m => `
+                                <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-200 text-sm">
+                                    <div class="font-black text-amber-900">${m.name} <span class="text-xs font-normal text-amber-700">(${m.keyword})</span></div>
+                                    <div class="text-slate-600 text-xs mt-0.5">${m.tip}</div>
+                                </div>
+                            `).join('') : ''}
+                        </div>
+                        <button onclick="toggleHintModal(false)" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-black py-2.5 rounded-xl">
+                            我知道了，繼續答題！
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function toggleHintModal(show) {
+            playSound('click');
+            const modal = document.getElementById('hint-modal');
+            if (modal) {
+                if (show) modal.classList.remove('hidden');
+                else modal.classList.add('hidden');
+            }
+        }
+
+        function handleAnswer(selectedOption, btnIdx) {
+            if (gameState.answeredCurrent) return;
+            gameState.answeredCurrent = true;
+
+            const stage = STAGES_DATA[gameState.currentStageIndex];
+            const question = stage.questions[gameState.currentQuestionIndex];
+            const isCorrect = selectedOption === question.answer;
+
+            // 鎖定所有按鈕並標示顏色
+            const allBtns = document.querySelectorAll('.option-btn');
+            allBtns.forEach((btn, i) => {
+                btn.disabled = true;
+                const optText = question.options[i];
+                if (optText === question.answer) {
+                    btn.classList.remove('bg-white', 'border-slate-200');
+                    btn.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+                } else if (i === btnIdx && !isCorrect) {
+                    btn.classList.remove('bg-white', 'border-slate-200');
+                    btn.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            // 顯示解析回饋
+            const feedbackBox = document.getElementById('feedback-box');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackText = document.getElementById('feedback-text');
+
+            feedbackBox.classList.remove('hidden');
+            if (isCorrect) {
+                playSound('correct');
+                currentStageRunScore += 10;
+                feedbackBox.className = "rounded-2xl p-4 sm:p-5 border-2 bg-emerald-50 border-emerald-300 animate-pop";
+                feedbackTitle.innerHTML = `<span class="text-2xl">🎉</span> <span class="text-emerald-800">答對了！獲得 10 分！</span>`;
+            } else {
+                playSound('wrong');
+                feedbackBox.className = "rounded-2xl p-4 sm:p-5 border-2 bg-rose-50 border-rose-300 animate-pop";
+                feedbackTitle.innerHTML = `<span class="text-2xl">🧐</span> <span class="text-rose-800">差一點點！正確答案是「${question.answer}」</span>`;
+            }
+            feedbackText.textContent = question.explanation;
+        }
+
+        function nextQuestion() {
+            playSound('click');
+            const stage = STAGES_DATA[gameState.currentStageIndex];
+            if (gameState.currentQuestionIndex + 1 < stage.questions.length) {
+                gameState.currentQuestionIndex++;
+                renderQuestion();
+            } else {
+                finishStage();
+            }
+        }
+
+        function finishStage() {
+            playSound('win');
+            const idx = gameState.currentStageIndex;
+            const stage = STAGES_DATA[idx];
+            
+            // 更新最高分與總分
+            if (gameState.stageScores[idx] === null || currentStageRunScore > gameState.stageScores[idx]) {
+                gameState.stageScores[idx] = currentStageRunScore;
+            }
+            gameState.score = gameState.stageScores.reduce((acc, val) => acc + (val || 0), 0);
+            updateHeaderUI(true);
+
+            const isAllCompleted = gameState.stageScores.every(s => s !== null);
+            const hasNextStage = idx + 1 < STAGES_DATA.length;
+
+            let praiseMsg = "";
+            if (currentStageRunScore === 50) praiseMsg = "太神啦！滿分過關，你已經完全掌握這一關的說明魔法了！";
+            else if (currentStageRunScore >= 30) praiseMsg = "表現很棒喔！再多練習一次，一定能拿下滿分！";
+            else praiseMsg = "沒關係，看看關卡秘笈再挑戰一次，你一定可以的！";
+
+            const main = document.getElementById('main-content');
+            main.innerHTML = `
+                <div class="flex-1 flex flex-col items-center justify-center text-center space-y-6 animate-pop my-auto">
+                    <div class="text-6xl sm:text-7xl animate-bounce">
+                        ${currentStageRunScore === 50 ? '🏆' : '🌟'}
+                    </div>
+                    <div class="space-y-2">
+                        <span class="text-sm font-bold text-sky-600">${stage.title} 結算</span>
+                        <h2 class="text-3xl sm:text-4xl font-black text-slate-800">
+                            本關得分：<span class="text-amber-500">${currentStageRunScore}</span> / 50 分
+                        </h2>
+                        <p class="text-slate-600 text-sm sm:text-base max-w-md mx-auto">${praiseMsg}</p>
+                    </div>
+
+                    ${isAllCompleted ? `
+                        <div class="bg-gradient-to-r from-amber-100 to-yellow-100 border-2 border-amber-300 rounded-2xl p-4 max-w-md w-full">
+                            <div class="font-black text-amber-900 text-lg">🎓 恭喜完成全部 5 大關卡！</div>
+                            <div class="text-amber-800 text-sm mt-1">你的總積分高達 <span class="font-black text-lg">${gameState.score}</span> / 250 分，正式獲得「海洋說明文小博士」稱號！</div>
+                        </div>
+                    ` : ''}
+
+                    <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                        <button onclick="startStage(${idx})" class="bubble-btn bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-6 py-3.5 rounded-2xl">
+                            🔄 重新挑戰本關
+                        </button>
+                        ${hasNextStage ? `
+                            <button onclick="startStage(${idx + 1})" class="bubble-btn bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black px-8 py-3.5 rounded-2xl shadow-lg">
+                                挑戰下一關 ➔
+                            </button>
+                        ` : `
+                            <button onclick="showScreen('map')" class="bubble-btn bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black px-8 py-3.5 rounded-2xl shadow-lg">
+                                🗺️ 回到關卡地圖
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        // 初始化進入歡迎畫面
+        window.onload = () => {
+            showScreen('welcome');
+        };
+    </script>
+</body>
+</html>
